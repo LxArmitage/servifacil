@@ -1,117 +1,100 @@
 {% extends "base.html" %}
+{% from "_ticket.html" import clip, fila, barras %}
 {% block title %}Mi panel — ServiFácil{% endblock %}
 
 {% block contenido %}
 {% set perfil = current_user.perfil %}
-<h1>Mi panel</h1>
-<p class="subtitulo">Cliente: {{ current_user.nombre }}</p>
+<div class="panel-encabezado">
+    <div>
+        <span class="seccion-etiqueta izquierda">Cliente: {{ current_user.nombre }}</span>
+        <h1>Hola, {{ current_user.nombre.split(" ")[0] }}</h1>
+    </div>
+    <span class="panel-zona">{{ perfil.zona or "Sin zona registrada" }}</span>
+</div>
 
-<div class="botones">
-    <a href="{{ url_for('servicios.buscar') }}" class="btn btn-primary">
-        Pedir un servicio
+<div class="panel-acciones">
+    <a class="accion accion-naranja" href="{{ url_for('servicios.buscar') }}">
+        <strong>Pedir un servicio</strong>
+        <span>Busca técnicos por servicio y zona</span>
+        <span class="accion-flecha" aria-hidden="true">→</span>
     </a>
-    <a href="{{ url_for('ia.asistente') }}" class="btn btn-outline-secondary">
-        Pedir ayuda al asistente
+    <a class="accion accion-negra" href="{{ url_for('ia.asistente') }}">
+        <strong>Asistente con IA</strong>
+        <span>Cuéntale tu problema y te recomienda un técnico</span>
+        <span class="accion-flecha" aria-hidden="true">→</span>
     </a>
 </div>
 
-<h2>Solicitudes en proceso ({{ en_proceso|length }})</h2>
-<div class="tabla-contenedor">
-    <table class="tabla">
-        <thead>
-            <tr>
-                <th>#</th>
-                <th>Fecha</th>
-                <th>Servicio</th>
-                <th>Técnico</th>
-                <th>Estado</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for s in en_proceso %}
-            <tr>
-                <td>{{ s.id }}</td>
-                <td>{{ s.fecha_servicio|fecha }}</td>
-                <td>{{ s.categoria.nombre }}</td>
-                <td>{{ s.tecnico.usuario.nombre }}</td>
-                <td><span class="estado estado-{{ s.estado }}">{{ s.estado_nombre }}</span></td>
-                <td>
-                    <a href="{{ url_for('servicios.detalle', solicitud_id=s.id) }}">Ver</a>
-                </td>
-            </tr>
-            {% else %}
-            <tr>
-                <td colspan="6" class="vacio">
-                    No tienes solicitudes en proceso.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div class="panel-columnas">
+<section>
+<h2>En proceso <span class="contador">{{ en_proceso|length }}</span></h2>
+{% if en_proceso %}
+<div class="tickets">
+    {% for s in en_proceso %}
+    <article class="ticket">
+        {% if loop.first %}{{ clip() }}{% endif %}
+        <p class="ticket-titulo">Solicitud #{{ s.id }}</p>
+        <p class="ticket-sub">{{ s.categoria.nombre }} · ServiFácil</p>
+        <div class="ticket-linea"></div>
+        {{ fila("Fecha", s.fecha_servicio|fecha) }}
+        {{ fila("Técnico", s.tecnico.usuario.nombre) }}
+        <div class="ticket-fila">
+            <span>Estado</span>
+            <span class="estado estado-{{ s.estado }}">{{ s.estado_nombre }}</span>
+        </div>
+        {{ barras("Conserva esta mitad") }}
+        <a class="ticket-enlace" href="{{ url_for('servicios.detalle', solicitud_id=s.id) }}">
+            Ver seguimiento →
+        </a>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<p class="vacio-caja">No tienes solicitudes en proceso.</p>
+{% endif %}
+</section>
+
+<section>
+
+<h2>Por calificar <span class="contador">{{ por_calificar|length }}</span></h2>
+{% if por_calificar %}
+<div class="tickets">
+    {% for s in por_calificar %}
+    <article class="ticket">
+        <p class="ticket-titulo">Servicio #{{ s.id }}</p>
+        <p class="ticket-sub">{{ s.categoria.nombre }} · Terminado</p>
+        <div class="ticket-linea"></div>
+        {{ fila("Fecha", s.fecha_servicio|fecha) }}
+        {{ fila("Técnico", s.tecnico.usuario.nombre) }}
+        {{ barras("Tu opinión ayuda a otros clientes") }}
+        <a class="btn btn-primary btn-sm"
+           href="{{ url_for('servicios.detalle', solicitud_id=s.id) }}#calificar">
+            Calificar
+        </a>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<p class="vacio-caja">No tienes servicios pendientes de calificar.</p>
+{% endif %}
+</section>
 </div>
 
-<h2>Servicios por calificar ({{ por_calificar|length }})</h2>
-<div class="tabla-contenedor">
-    <table class="tabla">
-        <thead>
-            <tr>
-                <th>#</th>
-                <th>Fecha</th>
-                <th>Servicio</th>
-                <th>Técnico</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for s in por_calificar %}
-            <tr>
-                <td>{{ s.id }}</td>
-                <td>{{ s.fecha_servicio|fecha }}</td>
-                <td>{{ s.categoria.nombre }}</td>
-                <td>{{ s.tecnico.usuario.nombre }}</td>
-                <td>
-                    <a class="btn btn-primary btn-sm"
-                       href="{{ url_for('servicios.detalle', solicitud_id=s.id) }}#calificar">
-                        Calificar
-                    </a>
-                </td>
-            </tr>
-            {% else %}
-            <tr>
-                <td colspan="5" class="vacio">
-                    No tienes servicios pendientes de calificar.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div class="panel-pie">
+    <section class="panel-datos">
+        <h2>Mis datos</h2>
+        <dl>
+            <dt>Nombre</dt><dd>{{ current_user.nombre }}</dd>
+            <dt>Correo</dt><dd>{{ current_user.correo }}</dd>
+            <dt>Teléfono</dt><dd>{{ perfil.telefono or "Sin registrar" }}</dd>
+            <dt>Zona</dt><dd>{{ perfil.zona or "Sin registrar" }}</dd>
+            <dt>Registro</dt><dd>{{ current_user.creado.strftime("%d/%m/%Y") }}</dd>
+        </dl>
+    </section>
+    <a class="accion accion-crema" href="{{ url_for('servicios.historial') }}">
+        <strong>Mi historial</strong>
+        <span>Servicios terminados, rechazados y cancelados</span>
+        <span class="accion-flecha" aria-hidden="true">→</span>
+    </a>
 </div>
-<p>
-    <a href="{{ url_for('servicios.historial') }}">Ver mi historial completo</a>
-</p>
-
-<h2>Mis datos</h2>
-<table class="tabla tabla-datos">
-    <tr>
-        <th>Nombre</th>
-        <td>{{ current_user.nombre }}</td>
-    </tr>
-    <tr>
-        <th>Correo</th>
-        <td>{{ current_user.correo }}</td>
-    </tr>
-    <tr>
-        <th>Teléfono</th>
-        <td>{{ perfil.telefono or "Sin registrar" }}</td>
-    </tr>
-    <tr>
-        <th>Zona</th>
-        <td>{{ perfil.zona or "Sin registrar" }}</td>
-    </tr>
-    <tr>
-        <th>Fecha de registro</th>
-        <td>{{ current_user.creado.strftime("%d/%m/%Y") }}</td>
-    </tr>
-</table>
 {% endblock %}

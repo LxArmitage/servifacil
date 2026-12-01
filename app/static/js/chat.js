@@ -75,13 +75,26 @@
         agregar(texto, "chat-usuario");
         campo.value = "";
         boton.disabled = true;
-        const espera = agregar("Escribiendo...", "chat-ia chat-espera");
+        const espera = agregar("Leyendo tu mensaje...", "chat-ia chat-espera");
+        // El texto de espera avanza para que se note que sigue trabajando
+        const esAnalista = formulario.dataset.url.includes("analista");
+        const avisos = [
+            [2500, esAnalista ? "Consultando la base de datos..."
+                              : "Pensando qué puede estar pasando..."],
+            [6000, esAnalista ? "Preparando las cifras..."
+                              : "Buscando técnicos en tu zona..."],
+            [12000, "Ya casi. La IA tiene mucha demanda en este momento..."],
+        ].map(function (aviso) {
+            return setTimeout(function () { espera.textContent = aviso[1]; }, aviso[0]);
+        });
         try {
             const datos = await enviar(texto);
+            avisos.forEach(clearTimeout);
             espera.remove();
             agregar(datos.respuesta, "chat-ia");
             mostrarTecnicos(datos.tecnicos);
         } catch (error) {
+            avisos.forEach(clearTimeout);
             espera.remove();
             agregar(error.message || "No se pudo enviar el mensaje.", "chat-error");
         }

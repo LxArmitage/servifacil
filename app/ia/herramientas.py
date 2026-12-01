@@ -52,9 +52,33 @@ def herramientas_asistente():
             "descripcion": texto(
                 "Resumen claro del problema para el técnico, en una o dos "
                 "oraciones y sin datos personales."),
+            "explicacion": texto(
+                "Lo que leerá el cliente: en una o dos oraciones, qué puede estar "
+                "pasando (causas probables, en palabras sencillas) y que el "
+                "técnico lo confirmará en la visita. Si hay riesgo, primero la "
+                "medida de seguridad."),
         },
-        ("servicio", "descripcion"),
+        ("servicio", "descripcion", "explicacion"),
     )]
+
+
+def mensaje_recomendacion(explicacion, datos):
+    """Texto final del Asistente: la explicación del modelo y los técnicos
+    que encontró la consulta (este texto no lo escribe el modelo)."""
+    partes = [(explicacion or "").strip()]
+    total = len(datos["tecnicos"])
+    servicio = datos["servicio"].lower()
+    if total == 0:
+        partes.append(f"Por ahora no hay técnicos de {servicio} disponibles. "
+                      "Intenta más tarde o revisa otros servicios en Pedir servicio.")
+    else:
+        donde = ("en tu zona" if datos["en_la_zona_del_cliente"]
+                 else "de otras zonas, porque en la tuya no hay disponibles")
+        cuantos = "un técnico" if total == 1 else f"{total} técnicos"
+        partes.append(f"Abajo tienes {cuantos} de {servicio} {donde}. Elige uno "
+                      "para abrir el formulario: tú revisas los datos y envías "
+                      "la solicitud.")
+    return "\n\n".join(p for p in partes if p)
 
 
 def buscar_tecnicos(cliente, servicio, descripcion):

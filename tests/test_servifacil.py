@@ -594,29 +594,47 @@ class PruebasIA(PruebaBase):
         r = self.cliente.post("/admin/analista/mensaje", json=dict(mensaje="Hola"))
         self.assertEqual(r.status_code, 302)
 
-    def test_asistente_recomienda_tecnicos_reales(self):
+    def test_asistente_recomienda_en_una_sola_llamada(self):
         gemini = GeminiFalso(
             turno(llamada("buscar_tecnicos", servicio="Plomería",
-                          descripcion="Fuga bajo el fregadero")),
-            turno(texto="Te recomiendo a Juan.", ident="i2"),
+                          descripcion="Fuga bajo el fregadero",
+                          explicacion="Puede ser el empaque del sifón.")),
         )
         r = self.preguntar(gemini, "Sale agua del fregadero")
         datos = r.get_json()
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(datos["respuesta"], "Te recomiendo a Juan.")
+        self.assertEqual(len(gemini.peticiones), 1)
+        self.assertTrue(datos["respuesta"].startswith("Puede ser el empaque del sifón."))
+        self.assertIn("un técnico de plomería en tu zona", datos["respuesta"])
         self.assertEqual(datos["tecnicos"][0]["nombre"], "Juan")
-        self.assertEqual(gemini.peticiones[1]["previous_interaction_id"], "i1")
-        enviado = gemini.peticiones[1]["input"][0]
-        self.assertEqual(enviado["call_id"], "id-buscar_tecnicos")
-        self.assertIn("Juan", enviado["result"][0]["text"])
+
+    def test_sin_tecnicos_del_servicio(self):
+        gemini = GeminiFalso(
+            turno(llamada("buscar_tecnicos", servicio="Pintura", descripcion="Pintar",
+                          explicacion="Hay que pintar la sala.")),
+        )
+        datos = self.preguntar(gemini).get_json()
+        self.assertIn("no hay técnicos de pintura", datos["respuesta"])
+        self.assertEqual(datos["tecnicos"], [])
+
+    def test_tras_recomendar_la_conversacion_empieza_de_nuevo(self):
+        self.preguntar(GeminiFalso(turno(llamada(
+            "buscar_tecnicos", servicio="Plomería", descripcion="Fuga",
+            explicacion="Fuga."))))
+        gemini = GeminiFalso(turno(texto="Hola", ident="i9"))
+        self.preguntar(gemini, "Otra cosa")
+        self.assertNotIn("previous_interaction_id", gemini.peticiones[0])
 
     def test_a_la_ia_no_le_llegan_datos_privados(self):
+        # La consulta inválida sí se le devuelve al modelo; revisamos que nunca
+        # vaya un teléfono o correo en lo que se le envía
         gemini = GeminiFalso(
-            turno(llamada("buscar_tecnicos", servicio="Plomería", descripcion="Fuga")),
-            turno(texto="Listo", ident="i2"),
+            turno(llamada("buscar_tecnicos", servicio="Inventado", descripcion="x")),
+            turno(llamada("buscar_tecnicos", servicio="Plomería", descripcion="Fuga",
+                          explicacion="Fuga."), ident="i2"),
         )
         self.preguntar(gemini)
-        enviado = gemini.peticiones[1]["input"][0]["result"][0]["text"]
+        enviado = json.dumps(gemini.peticiones, ensure_ascii=False, default=str)
         self.assertNotIn("6181112233", enviado)
         self.assertNotIn("juan@ejemplo.com", enviado)
 

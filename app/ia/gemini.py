@@ -40,6 +40,17 @@ class IANoDisponible(Exception):
     """El mensaje de la excepción es el texto que se le muestra al usuario."""
 
 
+class RespuestaFinal:
+    """Lo que devuelve una función que ya contesta al usuario.
+
+    Así la conversación termina en esa llamada y no se espera una segunda
+    respuesta del modelo (la mitad del tiempo).
+    """
+
+    def __init__(self, texto):
+        self.texto = texto
+
+
 def esta_configurada():
     return bool(current_app.config["GEMINI_API_KEY"])
 
@@ -61,16 +72,19 @@ def a_json(valor):
     return str(valor)
 
 
-def resultado_de(llamada, ejecutar):
+def paso_resultado(llamada, salida):
     return {
         "type": "function_result",
         "name": llamada.name,
         "call_id": llamada.id,
         "result": [{"type": "text", "text": json.dumps(
-            ejecutar(llamada.name, llamada.arguments or {}), ensure_ascii=False,
-            default=a_json,
+            salida, ensure_ascii=False, default=a_json,
         )}],
     }
+
+
+def resultado_de(llamada, ejecutar):
+    return paso_resultado(llamada, ejecutar(llamada.name, llamada.arguments or {}))
 
 
 def conversar_con(cliente, modelo, mensaje, instrucciones, herramientas, ejecutar,
@@ -88,7 +102,14 @@ def conversar_con(cliente, modelo, mensaje, instrucciones, herramientas, ejecuta
         llamadas = [p for p in respuesta.steps or [] if p.type == "function_call"]
         if not llamadas:
             return (respuesta.output_text or "").strip(), respuesta.id
-        entrada = [resultado_de(llamada, ejecutar) for llamada in llamadas]
+        entrada = []
+        for llamada in llamadas:
+            salida = ejecutar(llamada.name, llamada.arguments or {})
+            if isinstance(salida, RespuestaFinal):
+                # Sin id: la interacción quedó esperando el resultado de la
+                # función, así que la siguiente pregunta empieza de nuevo
+                return salida.texto, None
+            entrada.append(paso_resultado(llamada, salida))
     raise RuntimeError("El modelo pidió demasiadas funciones seguidas.")
 
 

@@ -7,7 +7,7 @@ from app import db
 from app.decoradores import rol_requerido
 from app.fechas import HORA_DURANGO, ahora_utc, hoy_durango
 from app.ia import herramientas
-from app.ia.gemini import IANoDisponible, conversar, esta_configurada
+from app.ia.gemini import IANoDisponible, RespuestaFinal, conversar, esta_configurada
 from app.models import MensajeIA
 
 ia_bp = Blueprint("ia", __name__)
@@ -27,19 +27,19 @@ INSTRUCCIONES_ASISTENTE = """
 Eres el Asistente de Solicitud de ServiFácil, una plataforma de servicios a
 domicilio en Victoria de Durango. Ayudas al cliente a identificar qué servicio
 necesita y a encontrar un técnico.
-- Si el problema está claro, llama a buscar_tecnicos. Si falta un dato importante,
-  haz una sola pregunta breve.
-- En tu respuesta, explica primero en una o dos oraciones qué puede estar pasando:
-  las causas más probables, en palabras sencillas. Aclara que el técnico lo
-  confirmará en la visita. No des pasos de reparación que impliquen riesgo; a lo
-  mucho una medida segura, como cerrar la llave de paso del agua.
-- Menciona únicamente técnicos que devuelva buscar_tecnicos; nunca inventes
-  técnicos, precios ni tiempos de llegada.
-- Si en_la_zona_del_cliente es falso, avisa que esos técnicos son de otras zonas.
-- Di que elija un técnico en la lista que aparece debajo del chat. Tú no envías la
-  solicitud: el cliente revisa el formulario y la envía.
-- Si el problema es una emergencia, como olor a gas o riesgo eléctrico, indica
-  primero que se aleje del peligro y llame al 911.
+- En cuanto sepas qué servicio necesita, llama a buscar_tecnicos sin escribir
+  otro texto. En "explicacion" va lo que leerá el cliente: qué puede estar
+  pasando, en una o dos oraciones sencillas, y que el técnico lo confirmará en la
+  visita. La lista de técnicos la agrega la aplicación.
+- Si falta un dato importante para saber el servicio, haz una sola pregunta breve.
+- No des pasos de reparación que impliquen riesgo; a lo mucho una medida segura,
+  como cerrar la llave de paso del agua. Nunca inventes técnicos, precios ni
+  tiempos de llegada.
+- Si hay riesgo eléctrico, la explicación empieza pidiendo que no toque la
+  instalación y, si hay chispas o humo, que baje el interruptor general y llame
+  al 911.
+- Si hay olor a gas u otra emergencia, indica que se aleje del peligro y llame
+  al 911.
 - Una fuga de gas no la atiende ningún servicio de ServiFácil: después del aviso
   de seguridad, recomienda llamar a su compañía de gas y no busques técnicos.
 - Si te preguntan algo ajeno a los servicios, explica que solo ayudas con eso.
@@ -94,8 +94,10 @@ def responder(chat, instrucciones, lista_herramientas, ejecutar):
     if mensajes_usados_hoy() >= current_app.config["IA_LIMITE_DIARIO"]:
         return {"error": "Llegaste al límite de mensajes de hoy. Vuelve mañana."}, 429
 
-    anteriores = [m for m in mensajes_recientes(chat) if m.interaccion_id]
-    anterior = anteriores[-1].interaccion_id if anteriores else None
+    # Se continúa la última respuesta de la IA; si no tiene id (por ejemplo,
+    # tras una recomendación), la conversación empieza de nuevo
+    respuestas = [m for m in mensajes_recientes(chat) if m.autor == "ia"]
+    anterior = respuestas[-1].interaccion_id if respuestas else None
     try:
         texto, interaccion_id = conversar(
             mensaje, instrucciones, lista_herramientas, ejecutar, anterior,
@@ -139,8 +141,12 @@ def mensaje_asistente():
         datos, encontrados = herramientas.buscar_tecnicos(
             cliente, argumentos.get("servicio"), argumentos.get("descripcion"),
         )
+        if "error" in datos:
+            return datos
         tarjetas[:] = encontrados
-        return datos
+        # Una sola llamada al modelo: la respuesta se arma aquí
+        return RespuestaFinal(herramientas.mensaje_recomendacion(
+            argumentos.get("explicacion"), datos))
 
     # Las tarjetas salen de la consulta, no del texto que escribió el modelo
     cuerpo, codigo = responder(

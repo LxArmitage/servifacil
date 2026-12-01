@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ticket.html" import clip, fila, barras %}
 {% block title %}ServiFácil — Servicios a domicilio{% endblock %}
 
 {% block ancho %}contenedor-portada{% endblock %}
@@ -47,27 +48,24 @@
 <section class="seccion">
     <span class="seccion-etiqueta">Lo que puedes pedir</span>
     <h2 data-revelar>Servicios</h2>
-    <ul class="servicios">
+    <div class="tickets">
         {% for categoria in categorias %}
-            <li data-revelar style="--i: {{ loop.index0 }}">
-                <strong>{{ categoria.nombre }}</strong>
+            {% set tecnicos = categoria.tecnicos|selectattr("usuario.activo")|list|length %}
+            <article class="ticket" data-revelar style="--i: {{ loop.index0 }}">
+                {% if loop.index0 % 3 == 0 %}{{ clip() }}{% endif %}
+                <p class="ticket-titulo">ServiFácil :: {{ categoria.nombre }}</p>
+                <p class="ticket-sub">Servicio · No. {{ "%02d"|format(loop.index) }}</p>
+                <div class="ticket-linea"></div>
                 {% if categoria.descripcion %}
-                    <span>{{ categoria.descripcion }}</span>
+                    <p class="ticket-texto">{{ categoria.descripcion }}</p>
                 {% endif %}
-            </li>
+                {{ fila("Técnicos", tecnicos ~ (" disponible" if tecnicos == 1 else " disponibles")) }}
+                {{ fila("Atiende", "A domicilio") }}
+                {{ fila("Estado", "Abierto" if tecnicos else "Próximamente") }}
+                {{ barras("Conserva esta mitad") }}
+            </article>
         {% endfor %}
-    </ul>
-</section>
-
-<section class="seccion">
-    <span class="seccion-etiqueta">Paso a paso</span>
-    <h2 data-revelar>¿Cómo funciona?</h2>
-    <ol class="pasos">
-        <li data-revelar style="--i: 0">Te registras como cliente e indicas tu zona.</li>
-        <li data-revelar style="--i: 1">Mandas una solicitud con el servicio, la dirección y la fecha.</li>
-        <li data-revelar style="--i: 2">Un técnico de tu zona acepta la solicitud y va a tu domicilio.</li>
-        <li data-revelar style="--i: 3">Al terminar, calificas el servicio y queda en tu historial.</li>
-    </ol>
+    </div>
 </section>
 
 <section class="seccion">

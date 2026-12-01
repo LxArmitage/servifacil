@@ -1332,3 +1332,407 @@ footer {
     }
 
 }
+
+
+/* =========================================
+   TICKETS (servicios y solicitudes)
+   ========================================= */
+
+:root {
+    --letra-mono: "Space Mono", "Courier New", monospace;
+    --papel-ticket: #f5f2ea;
+    --tinta-ticket: #1d1b18;
+    --gris-ticket: #7a746b;
+}
+
+
+.tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 40px 26px;
+    padding-top: 14px;
+}
+
+
+.ticket {
+    --giro: -1.4deg;
+    position: relative;
+    padding: 26px 22px 20px;
+    background-color: var(--papel-ticket);
+    color: var(--tinta-ticket);
+    font-family: var(--letra-mono);
+    box-shadow: 0 14px 26px -18px rgba(60, 30, 20, 0.55);
+    transform: rotate(var(--giro));
+    transition: transform 220ms var(--curva);
+}
+
+
+.ticket:nth-child(3n + 2) {
+    --giro: 1.1deg;
+}
+
+
+.ticket:nth-child(3n) {
+    --giro: -0.5deg;
+}
+
+
+/* Borde dentado de arriba */
+.ticket::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -9px;
+    height: 10px;
+    background:
+        linear-gradient(-45deg, var(--papel-ticket) 5px, transparent 0) 0 100% / 12px 10px repeat-x,
+        linear-gradient(45deg, var(--papel-ticket) 5px, transparent 0) 0 100% / 12px 10px repeat-x;
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+
+    .ticket:hover {
+        transform: rotate(0deg) translateY(-4px);
+    }
+
+}
+
+
+/* Con la animación de entrada, el giro se conserva al aparecer */
+.con-movimiento .ticket[data-revelar] {
+    transform: rotate(var(--giro)) translateY(28px);
+}
+
+
+.con-movimiento .ticket[data-revelar].visible {
+    transform: rotate(var(--giro));
+    transition: opacity 600ms var(--curva), transform 600ms var(--curva);
+    transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+
+    .con-movimiento .ticket[data-revelar].visible:hover {
+        transform: rotate(0deg) translateY(-4px);
+        transition: transform 220ms var(--curva);
+    }
+
+}
+
+
+.ticket-clip {
+    position: absolute;
+    top: -30px;
+    left: 18px;
+    width: 22px;
+    height: 56px;
+    fill: none;
+    stroke: #9a9690;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+}
+
+
+.ticket-titulo {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+
+.ticket-sub {
+    margin: 2px 0 0;
+    color: var(--gris-ticket);
+    font-size: 0.74rem;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+
+.ticket-linea {
+    margin: 14px 0 8px;
+    border-top: 1px dashed #b5aea2;
+}
+
+
+.ticket-texto {
+    margin: 0 0 6px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
+
+.ticket-fila {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px dotted #c9c2b5;
+    font-size: 0.76rem;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+
+.ticket-fila > span:first-child {
+    color: var(--gris-ticket);
+}
+
+
+.ticket-fila > span:last-child {
+    text-align: right;
+}
+
+
+.ticket .estado {
+    font-family: var(--letra);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+
+/* Código de barras decorativo */
+.ticket-barras {
+    height: 34px;
+    margin: 16px 0 6px;
+    background: repeating-linear-gradient(90deg,
+        var(--tinta-ticket) 0 2px, transparent 2px 4px,
+        var(--tinta-ticket) 4px 7px, transparent 7px 8px,
+        var(--tinta-ticket) 8px 9px, transparent 9px 12px,
+        var(--tinta-ticket) 12px 13px, transparent 13px 15px);
+}
+
+
+.ticket-pie {
+    margin: 0;
+    color: var(--gris-ticket);
+    font-size: 0.68rem;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+
+.ticket-enlace,
+.ticket .btn {
+    display: inline-block;
+    margin-top: 12px;
+}
+
+
+.ticket-enlace {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--tinta-ticket);
+}
+
+
+/* =========================================
+   PANEL DEL CLIENTE
+   ========================================= */
+
+.seccion-etiqueta.izquierda {
+    text-align: left;
+    margin-bottom: 6px;
+}
+
+
+.panel-encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 26px;
+}
+
+
+.panel-encabezado h1 {
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
+    margin: 0;
+}
+
+
+.panel-zona {
+    padding: 6px 16px;
+    border: 2px solid var(--negro);
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+
+.panel-acciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+
+.accion {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 130px;
+    padding: 22px 60px 22px 24px;
+    border-radius: 24px;
+    text-decoration: none;
+    transition: transform 160ms var(--curva);
+}
+
+
+.accion strong {
+    font-family: var(--letra-titulos);
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1.05;
+}
+
+
+.accion-flecha {
+    position: absolute;
+    right: 22px;
+    bottom: 18px;
+    font-size: 1.6rem;
+    font-weight: 700;
+}
+
+
+.accion:active {
+    transform: scale(0.98);
+}
+
+
+.accion-naranja {
+    background-color: var(--naranja);
+    color: var(--negro);
+}
+
+
+.accion-negra {
+    background-color: var(--negro);
+    color: var(--crema);
+}
+
+
+.accion-crema {
+    background-color: #ffffff;
+    color: var(--negro);
+    align-self: start;
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+
+    .accion:hover {
+        transform: translateY(-3px);
+    }
+
+}
+
+
+.contador {
+    display: inline-block;
+    min-width: 30px;
+    margin-left: 6px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background-color: var(--negro);
+    color: #ffffff;
+    font-size: 1rem;
+    text-align: center;
+    vertical-align: middle;
+}
+
+
+.vacio-caja {
+    padding: 22px;
+    border: 2px dashed var(--linea);
+    border-radius: 20px;
+    color: var(--suave);
+    text-align: center;
+}
+
+
+.panel-pie {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-top: 16px;
+}
+
+
+.panel-datos {
+    padding: 6px 24px 18px;
+    background-color: #ffffff;
+    border-radius: 24px;
+}
+
+
+.panel-datos h2 {
+    margin-top: 16px;
+}
+
+
+.panel-datos dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 20px;
+    margin: 0;
+}
+
+
+.panel-datos dt {
+    color: var(--suave);
+    font-weight: 500;
+}
+
+
+.panel-datos dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+
+@media (max-width: 700px) {
+
+    .panel-acciones,
+    .panel-pie {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+
+.panel-columnas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 30px;
+    margin-bottom: 14px;
+}
+
+
+.panel-columnas .tickets {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+
+.ticket .btn {
+    font-family: var(--letra);
+}
+
+
+@media (max-width: 700px) {
+
+    .panel-columnas {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
