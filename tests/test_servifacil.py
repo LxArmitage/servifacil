@@ -528,7 +528,14 @@ class PruebasAdministracion(PruebaBase):
 
 class ConfigConIA(ConfigPruebas):
     GEMINI_API_KEY = "llave-de-pruebas"
+    GEMINI_MODELOS = ["modelo-principal"]
     IA_LIMITE_DIARIO = 3
+
+
+def error_http(codigo):
+    error = RuntimeError(f"error {codigo}")
+    error.status_code = codigo
+    return error
 
 
 def llamada(nombre, **argumentos):
@@ -662,9 +669,26 @@ class PruebasIA(PruebaBase):
         self.assertIn("no está disponible", r.get_json()["error"])
         self.assertEqual(self.cliente.get("/dashboard").status_code, 200)
 
+    def test_modelo_saturado_usa_el_de_respaldo(self):
+        self.app.config["GEMINI_MODELOS"] = ["modelo-principal", "modelo-respaldo"]
+        self.preguntar(GeminiFalso(turno(texto="¿Dónde?", ident="i7")))
+        gemini = GeminiFalso(error_http(503), turno(texto="Listo", ident="i8"))
+        r = self.preguntar(gemini, "En la cocina")
+        self.assertEqual(r.get_json()["respuesta"], "Listo")
+        self.assertEqual(gemini.peticiones[0]["model"], "modelo-principal")
+        self.assertEqual(gemini.peticiones[0]["previous_interaction_id"], "i7")
+        self.assertEqual(gemini.peticiones[1]["model"], "modelo-respaldo")
+        self.assertNotIn("previous_interaction_id", gemini.peticiones[1])
+
+    def test_todos_los_modelos_fallan(self):
+        self.app.config["GEMINI_MODELOS"] = ["modelo-principal", "modelo-respaldo"]
+        gemini = GeminiFalso(error_http(503), error_http(500))
+        r = self.preguntar(gemini)
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(len(gemini.peticiones), 2)
+
     def test_cuota_agotada(self):
-        error = RuntimeError("cuota")
-        error.status_code = 429
+        error = error_http(429)
         r = self.preguntar(GeminiFalso(error))
         self.assertEqual(r.status_code, 503)
         self.assertIn("cuota", r.get_json()["error"])

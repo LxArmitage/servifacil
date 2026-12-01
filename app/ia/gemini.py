@@ -2,6 +2,9 @@
 
 El modelo nunca toca la base de datos: pide una función por su nombre, la
 aplicación la ejecuta y le devuelve el resultado.
+
+Si un modelo está saturado o falla, se intenta con el siguiente de
+GEMINI_MODELOS, así el chat sigue respondiendo.
 """
 import json
 
@@ -25,7 +28,8 @@ def crear_cliente():
     from google import genai
     return genai.Client(
         api_key=current_app.config["GEMINI_API_KEY"],
-        http_options={"timeout": TIEMPO_MAXIMO_MS},
+        # Sin reintentos: si un modelo está saturado se pasa al siguiente
+        http_options={"timeout": TIEMPO_MAXIMO_MS, "retry_options": {"attempts": 1}},
     )
 
 
@@ -40,6 +44,22 @@ def resultado_de(llamada, ejecutar):
     }
 
 
+def conversar_con(cliente, modelo, mensaje, instrucciones, herramientas, ejecutar,
+                  anterior):
+    opciones = dict(model=modelo, system_instruction=instrucciones, tools=herramientas)
+    entrada = mensaje
+    for _ in range(MAX_VUELTAS):
+        if anterior:
+            opciones["previous_interaction_id"] = anterior
+        respuesta = cliente.interactions.create(input=entrada, **opciones)
+        anterior = respuesta.id
+        llamadas = [p for p in respuesta.steps or [] if p.type == "function_call"]
+        if not llamadas:
+            return (respuesta.output_text or "").strip(), respuesta.id
+        entrada = [resultado_de(llamada, ejecutar) for llamada in llamadas]
+    raise RuntimeError("El modelo pidió demasiadas funciones seguidas.")
+
+
 def conversar(mensaje, instrucciones, herramientas, ejecutar, anterior=None):
     """Devuelve (texto de la respuesta, id de la interacción).
 
@@ -49,32 +69,31 @@ def conversar(mensaje, instrucciones, herramientas, ejecutar, anterior=None):
     if not esta_configurada():
         raise IANoDisponible("El chat no está disponible en este momento.")
 
-    opciones = dict(
-        model=current_app.config["GEMINI_MODELO"],
-        system_instruction=instrucciones,
-        tools=herramientas,
-    )
+    cuota_agotada = False
     try:
         cliente = crear_cliente()
-        entrada = mensaje
-        for _ in range(MAX_VUELTAS):
-            if anterior:
-                opciones["previous_interaction_id"] = anterior
-            respuesta = cliente.interactions.create(input=entrada, **opciones)
-            anterior = respuesta.id
-            llamadas = [p for p in respuesta.steps or [] if p.type == "function_call"]
-            if not llamadas:
-                return (respuesta.output_text or "").strip(), respuesta.id
-            entrada = [resultado_de(llamada, ejecutar) for llamada in llamadas]
-    except Exception as error:  # cualquier falla del servicio externo
-        current_app.logger.exception("Falló la llamada a Gemini")
-        if getattr(error, "status_code", None) == 429:
-            raise IANoDisponible(
-                "Se agotó la cuota gratuita de la IA. Intenta más tarde; el resto "
-                "de ServiFácil sigue funcionando."
-            ) from error
+    except Exception as error:
+        current_app.logger.exception("No se pudo crear el cliente de Gemini")
+        raise IANoDisponible("La IA no está disponible en este momento.") from error
+
+    for numero, modelo in enumerate(current_app.config["GEMINI_MODELOS"]):
+        try:
+            # El respaldo empieza la conversación de nuevo: el id anterior
+            # pertenece a otro modelo
+            return conversar_con(cliente, modelo, mensaje, instrucciones,
+                                 herramientas, ejecutar,
+                                 anterior if numero == 0 else None)
+        except Exception as error:  # cualquier falla del servicio externo
+            current_app.logger.warning("Falló Gemini con %s: %s", modelo, error)
+            if getattr(error, "status_code", None) == 429:
+                cuota_agotada = True
+
+    if cuota_agotada:
         raise IANoDisponible(
-            "La IA no está disponible en este momento. El resto de ServiFácil "
-            "sigue funcionando."
-        ) from error
-    raise IANoDisponible("No se pudo completar la respuesta. Intenta de nuevo.")
+            "Se agotó la cuota gratuita de la IA. Intenta más tarde; el resto "
+            "de ServiFácil sigue funcionando."
+        )
+    raise IANoDisponible(
+        "La IA no está disponible en este momento. El resto de ServiFácil "
+        "sigue funcionando."
+    )

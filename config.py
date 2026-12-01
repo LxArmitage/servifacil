@@ -39,7 +39,10 @@ class Config:
 
     # Chats con IA: sin GEMINI_API_KEY se muestran como no disponibles
     GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-    GEMINI_MODELO = os.environ.get("GEMINI_MODELO", "gemini-3.8-flash")
+    # Modelos en orden: si uno está saturado se usa el siguiente
+    GEMINI_MODELOS = [m.strip() for m in os.environ.get(
+        "GEMINI_MODELOS", "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"
+    ).split(",") if m.strip()]
     # Mensajes por usuario al día, para no agotar la cuota gratuita
     IA_LIMITE_DIARIO = int(os.environ.get("IA_LIMITE_DIARIO", "30"))
 
