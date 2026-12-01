@@ -63,17 +63,78 @@ SOLICITUDES = [
 ]
 
 
+# Segundo lote: más clientes y especialistas para probar con más datos.
+# Los índices de SOLICITUDES_2 se refieren a CLIENTES_2 y TECNICOS_2.
+CLIENTES_2 = [
+    ("cliente4@servifacil.test", "Rosa Martínez", "618 555 0104", "Fraccionamiento Fátima"),
+    ("cliente5@servifacil.test", "Miguel Ángel Soto", "618 555 0105", "Centro"),
+    ("cliente6@servifacil.test", "Daniela Ríos", "618 555 0106", "Nuevo Durango"),
+    ("cliente7@servifacil.test", "Alejandro Vega", "618 555 0107", "Guadalupe Victoria"),
+    ("cliente8@servifacil.test", "Sofía Navarro", "618 555 0108", "Fraccionamiento Fátima"),
+]
+
+TECNICOS_2 = [
+    ("tecnico5@servifacil.test", "Raúl Mendoza", "618 555 0205", "Fraccionamiento Fátima",
+     "Especialista en fugas, tinacos y calentadores.", ["Plomería"]),
+    ("tecnico6@servifacil.test", "Elena Torres", "618 555 0206", "Fraccionamiento Fátima",
+     "Electricista: contactos, centros de carga y lámparas.", ["Electricidad"]),
+    ("tecnico7@servifacil.test", "Fernando Ibarra", "618 555 0207", "Nuevo Durango",
+     "Muebles a medida, puertas y closets.", ["Carpintería"]),
+    ("tecnico8@servifacil.test", "Patricia Gómez", "618 555 0208", "Guadalupe Victoria",
+     "Limpieza profunda de casas y oficinas.", ["Limpieza"]),
+    ("tecnico9@servifacil.test", "Héctor Valdez", "618 555 0209", "Centro",
+     "Poda, pasto y sistemas de riego.", ["Jardinería"]),
+    ("tecnico10@servifacil.test", "Mónica Reyes", "618 555 0210", "Fraccionamiento Fátima",
+     "Pintura de interiores, fachadas e impermeabilización.", ["Pintura"]),
+    ("tecnico11@servifacil.test", "Javier Luna", "618 555 0211", "Nuevo Durango",
+     "Destapes, drenaje y cambio de tuberías.", ["Plomería"]),
+    ("tecnico12@servifacil.test", "Claudia Herrera", "618 555 0212", "Centro",
+     "Instalaciones eléctricas residenciales y revisión de fallas.", ["Electricidad"]),
+]
+
+SOLICITUDES_2 = [
+    (0, 0, "Plomería", -20, "terminado", "Cambiar el flotador del tinaco.",
+     5, "Rápido y muy amable."),
+    (1, 1, "Electricidad", -15, "terminado", "Revisar un apagador que hace chispa.",
+     5, "Explicó todo y lo dejó funcionando."),
+    (2, 2, "Carpintería", -12, "terminado", "Reparar la puerta de la cocina.",
+     4, "Buen trabajo."),
+    (3, 3, "Limpieza", -9, "terminado", "Limpieza profunda de la casa.",
+     5, "Excelente servicio."),
+    (4, 5, "Pintura", -6, "terminado", "Pintar la fachada.",
+     4, "Quedó bonito, tardó un día más."),
+    (0, 4, "Jardinería", -4, "terminado", "Podar el jardín del frente.",
+     3, "Bien, pero dejó basura."),
+    (4, 0, "Plomería", 1, "aceptado", "Fuga en la tubería del patio.",
+     None, None),
+    (2, 6, "Plomería", 2, "pendiente", "Destapar el drenaje del baño.",
+     None, None),
+    (3, 7, "Electricidad", 3, "pendiente", "Instalar un contacto en la cocina.",
+     None, None),
+]
+
+LOTES = [
+    (CLIENTES, TECNICOS, SOLICITUDES),
+    (CLIENTES_2, TECNICOS_2, SOLICITUDES_2),
+]
+
+
 def cargar_demo():
     """Crea cuentas y solicitudes de ejemplo para presentar la aplicación.
-    Solo se ejecuta una vez y no modifica los datos que ya existen."""
-    if Usuario.query.filter_by(correo=CLIENTES[0][0]).first():
+    Cada lote se carga una sola vez y no modifica los datos que ya existen."""
+    for clientes, tecnicos, solicitudes in LOTES:
+        cargar_lote(clientes, tecnicos, solicitudes)
+
+
+def cargar_lote(datos_clientes, datos_tecnicos, datos_solicitudes):
+    if Usuario.query.filter_by(correo=datos_clientes[0][0]).first():
         return
 
     zonas = {z.nombre: z for z in Zona.query.all()}
     categorias = {c.nombre: c for c in Categoria.query.all()}
 
     # Si faltan catálogos porque se editaron a mano, no se carga nada
-    servicios_usados = {s for t in TECNICOS for s in t[5]}
+    servicios_usados = {s for t in datos_tecnicos for s in t[5]}
     if not servicios_usados <= set(categorias):
         return
 
@@ -83,14 +144,14 @@ def cargar_demo():
         return usuario
 
     clientes = []
-    for correo, nombre, telefono, zona in CLIENTES:
+    for correo, nombre, telefono, zona in datos_clientes:
         clientes.append(Cliente(
             usuario=nuevo_usuario(correo, nombre, "cliente"),
             telefono=telefono, zona=zonas.get(zona),
         ))
 
     tecnicos = []
-    for correo, nombre, telefono, zona, descripcion, servicios in TECNICOS:
+    for correo, nombre, telefono, zona, descripcion, servicios in datos_tecnicos:
         tecnicos.append(Tecnico(
             usuario=nuevo_usuario(correo, nombre, "tecnico"),
             telefono=telefono, zona=zonas.get(zona), descripcion=descripcion,
@@ -101,7 +162,7 @@ def cargar_demo():
 
     hoy = hoy_durango()
     for i_cliente, i_tecnico, servicio, dias, estado, descripcion, estrellas, resena \
-            in SOLICITUDES:
+            in datos_solicitudes:
         cliente = clientes[i_cliente]
         fecha_servicio = hoy + timedelta(days=dias)
         # Cada solicitud se hizo dos días antes del servicio (o de hoy)

@@ -32,8 +32,8 @@ contraseña `demo1234`:
 | Cliente | `cliente@servifacil.test` | María López |
 | Técnico | `tecnico@servifacil.test` | Jorge Ramírez |
 
-También existen `cliente2` y `cliente3`, y `tecnico2`, `tecnico3` y `tecnico4`, con
-el mismo dominio. El administrador es `admin@servifacil.com`; con `iniciar.bat` su
+También existen `cliente2` a `cliente8` y `tecnico2` a `tecnico12`, con el mismo
+dominio; hay al menos dos técnicos por servicio y en todas las zonas. El administrador es `admin@servifacil.com`; con `iniciar.bat` su
 contraseña es `admin1234`, y en línea la proporciona el equipo.
 
 Para ver un servicio de principio a fin, entrar con cada cuenta en un navegador

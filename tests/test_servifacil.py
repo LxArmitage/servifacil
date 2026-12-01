@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from config import Config
 from app import create_app, db
-from app.demo import PASSWORD_DEMO, SOLICITUDES, cargar_demo
+from app.demo import LOTES, PASSWORD_DEMO, cargar_demo
 from app.fechas import hoy_durango
 from app.ia.gemini import olvidar_saturados
 from app.ia.herramientas import contar_solicitudes, ejecutar_analista
@@ -810,10 +810,40 @@ class PruebasDemo(PruebaBase):
         return cliente
 
     def test_crea_datos_una_sola_vez(self):
+        total = sum(len(solicitudes) for _, _, solicitudes in LOTES)
         with self.app.app_context():
-            self.assertEqual(Solicitud.query.count(), len(SOLICITUDES))
+            self.assertEqual(Solicitud.query.count(), total)
             cargar_demo()
-            self.assertEqual(Solicitud.query.count(), len(SOLICITUDES))
+            self.assertEqual(Solicitud.query.count(), total)
+
+    def test_segundo_lote_se_agrega_a_una_base_existente(self):
+        # En la nube ya existe el primer lote: el segundo debe llegar igual
+        with self.app.app_context():
+            usuarios = Usuario.query.filter(Usuario.correo.in_(
+                [c[0] for c in LOTES[1][0]] + [t[0] for t in LOTES[1][1]])).all()
+            for usuario in usuarios:
+                Solicitud.query.filter(
+                    (Solicitud.cliente_id == getattr(usuario.cliente, "id", -1))
+                    | (Solicitud.tecnico_id == getattr(usuario.tecnico, "id", -1))
+                ).delete(synchronize_session=False)
+            Calificacion.query.filter(~Calificacion.solicitud_id.in_(
+                db.session.query(Solicitud.id))).delete(synchronize_session=False)
+            for usuario in usuarios:
+                db.session.delete(usuario.cliente or usuario.tecnico)
+                db.session.delete(usuario)
+            db.session.commit()
+            self.assertIsNone(Usuario.query.filter_by(
+                correo="tecnico12@servifacil.test").first())
+            cargar_demo()
+            self.assertIsNotNone(Usuario.query.filter_by(
+                correo="tecnico12@servifacil.test").first())
+
+    def test_todas_las_cuentas_entran(self):
+        for clientes, tecnicos, _ in LOTES:
+            for correo, *_ in clientes + tecnicos:
+                r = self.app.test_client().post(
+                    "/login", data=dict(correo=correo, password=PASSWORD_DEMO))
+                self.assertEqual(r.status_code, 302, correo)
 
     def test_cada_servicio_lo_ofrece_su_tecnico(self):
         with self.app.app_context():
