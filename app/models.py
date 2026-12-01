@@ -248,6 +248,20 @@ class Calificacion(db.Model):
     )
 
 
+class MensajeIA(db.Model):
+    """Mensajes de los chats con IA; también sirven para el límite diario."""
+    __tablename__ = "mensajes_ia"
+
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False)
+    chat = db.Column(db.String(20), nullable=False)   # asistente o analista
+    autor = db.Column(db.String(20), nullable=False)  # usuario o ia
+    texto = db.Column(db.Text, nullable=False)
+    # Identificador de Gemini para continuar la conversación
+    interaccion_id = db.Column(db.String(200))
+    creado = db.Column(db.DateTime, default=ahora_utc, index=True)
+
+
 @login_manager.user_loader
 def load_user(user_id):
     usuario = db.session.get(Usuario, int(user_id))

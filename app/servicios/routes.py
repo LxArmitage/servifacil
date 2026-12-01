@@ -47,6 +47,20 @@ def categorias_activas():
     return Categoria.query.filter_by(activa=True).order_by(Categoria.nombre).all()
 
 
+def tecnicos_disponibles(categoria_id=None, zona_id=None):
+    """Técnicos activos, primero los mejor calificados."""
+    # Las cuentas suspendidas no aparecen en la búsqueda
+    consulta = Tecnico.query.join(Usuario).filter(Usuario.activo.is_(True))
+    if categoria_id:
+        consulta = consulta.filter(Tecnico.categorias.any(Categoria.id == categoria_id))
+    if zona_id:
+        consulta = consulta.filter(Tecnico.zona_id == zona_id)
+    tecnicos = consulta.order_by(Usuario.nombre).all()
+    # Los empates quedan por nombre
+    tecnicos.sort(key=lambda t: -(t.calificacion_resumen[0] or 0))
+    return tecnicos
+
+
 def puede_ver(solicitud):
     """Solo el cliente que la hizo, el técnico asignado y el administrador."""
     if current_user.es_admin:
@@ -75,19 +89,10 @@ def buscar():
         zona_id = current_user.cliente.zona_id
     categoria_id = request.args.get("categoria_id", type=int)
 
-    # Las cuentas suspendidas no aparecen en la búsqueda
-    consulta = Tecnico.query.join(Usuario).filter(Usuario.activo.is_(True))
-    if categoria_id:
-        consulta = consulta.filter(Tecnico.categorias.any(Categoria.id == categoria_id))
-    if zona_id:
-        consulta = consulta.filter(Tecnico.zona_id == zona_id)
-    tecnicos = consulta.order_by(Usuario.nombre).all()
-    # Primero los mejor calificados (los empates quedan por nombre)
-    tecnicos.sort(key=lambda t: -(t.calificacion_resumen[0] or 0))
-
     return render_template(
         "servicios/buscar.html", categorias=categorias, zonas=zonas,
-        tecnicos=tecnicos, categoria_id=categoria_id, zona_id=zona_id
+        tecnicos=tecnicos_disponibles(categoria_id, zona_id),
+        categoria_id=categoria_id, zona_id=zona_id
     )
 
 
@@ -159,7 +164,11 @@ def solicitar(tecnico_id):
         )
         return redirect(url_for("servicios.detalle", solicitud_id=solicitud.id))
 
-    datos = {"categoria_id": request.args.get("categoria_id", "")}
+    # El Asistente de Solicitud llega aquí con el servicio y la descripción
+    datos = {
+        "categoria_id": request.args.get("categoria_id", ""),
+        "descripcion": request.args.get("descripcion", "")[:300],
+    }
     return render_template(
         "servicios/solicitar.html", tecnico=tecnico, datos=datos,
         hoy=hoy.isoformat()

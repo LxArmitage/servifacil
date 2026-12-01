@@ -13,7 +13,8 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn run:app
+    # Los chats esperan a Gemini: varios hilos y más tiempo por petición
+    startCommand: gunicorn run:app --threads 4 --timeout 120
     healthCheckPath: /
     envVars:
       - key: PYTHON_VERSION
@@ -28,4 +29,7 @@ services:
         generateValue: true
       # Contraseña del administrador: Render la pide al crear el Blueprint
       - key: ADMIN_PASSWORD
+        sync: false
+      # Llave gratuita de Google AI Studio para los chats con IA
+      - key: GEMINI_API_KEY
         sync: false

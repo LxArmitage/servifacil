@@ -239,6 +239,24 @@ def visible_resena(calificacion_id):
 
 
 # =========================================================
+# SOLICITUDES: ELIMINAR LAS CANCELADAS
+# =========================================================
+
+@admin_bp.route("/solicitudes/<int:solicitud_id>/eliminar", methods=["POST"])
+@rol_requerido("administrador")
+def eliminar_solicitud(solicitud_id):
+    # Solo las canceladas: las demás forman parte del historial y de los reportes
+    solicitud = db.get_or_404(Solicitud, solicitud_id)
+    if solicitud.estado != "cancelado":
+        flash("Solo se pueden eliminar solicitudes canceladas.", "warning")
+    else:
+        db.session.delete(solicitud)
+        db.session.commit()
+        flash(f"Se eliminó la solicitud #{solicitud_id}.", "info")
+    return redirect(url_for("main.dashboard"))
+
+
+# =========================================================
 # REPORTES
 # =========================================================
 

@@ -1,49 +1,80 @@
 {% extends "base.html" %}
 {% block title %}ServiFácil — Servicios a domicilio{% endblock %}
 
+{% block ancho %}contenedor-portada{% endblock %}
+
 {% block contenido %}
-<h1>ServiFácil</h1>
-<p class="subtitulo">Servicios a domicilio en Victoria de Durango</p>
+<section class="portada">
+    <span class="portada-etiqueta">Victoria de Durango, Dgo.</span>
+    <h1>¿Se descompuso algo en casa?</h1>
+    <p class="portada-texto">
+        Encuentra un técnico de tu zona, mándale tu solicitud y sigue el servicio
+        hasta que quede terminado.
+    </p>
+    <div class="botones">
+        <a href="{{ url_for('auth.registro') }}" class="btn btn-primary">
+            Crear cuenta
+        </a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary">
+            Iniciar sesión
+        </a>
+    </div>
+    <p class="portada-nota">
+        ¿Ofreces servicios? Regístrate como técnico para recibir solicitudes.
+    </p>
+</section>
 
-<p>
-    ¿Se te descompuso algo en casa? En ServiFácil registras lo que
-    necesitas y un técnico de tu zona atiende tu solicitud. Si tú ofreces
-    servicios, regístrate como técnico para recibir solicitudes.
-</p>
-
-<div class="botones">
-    <a href="{{ url_for('auth.registro') }}" class="btn btn-primary">
-        Crear cuenta
-    </a>
-    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary">
-        Iniciar sesión
-    </a>
-</div>
-
-<h2>¿Cómo funciona?</h2>
-<ol>
-    <li>Te registras como cliente e indicas tu zona.</li>
-    <li>Mandas una solicitud con el servicio, la dirección y la fecha.</li>
-    <li>Un técnico de tu zona acepta la solicitud y va a tu domicilio.</li>
-    <li>Al terminar, calificas el servicio y queda en tu historial.</li>
-</ol>
-
-<div class="row">
-    <div class="col-md-6">
-        <h2>Servicios</h2>
-        <ul>
+{# La lista va dos veces para que la franja se deslice sin cortes #}
+<div class="franja" aria-hidden="true">
+    <div class="franja-pista">
+        {% for vuelta in range(2) %}
             {% for categoria in categorias %}
-                <li>{{ categoria.nombre }}</li>
+                <span>{{ categoria.nombre }} •</span>
             {% endfor %}
-        </ul>
-    </div>
-    <div class="col-md-6">
-        <h2>Zonas con servicio</h2>
-        <ul>
-            {% for zona in zonas %}
-                <li>{{ zona.nombre }}</li>
+            {% for categoria in categorias %}
+                <span>{{ categoria.nombre }} •</span>
             {% endfor %}
-        </ul>
+        {% endfor %}
     </div>
 </div>
+
+<section class="seccion">
+    <span class="seccion-etiqueta">Lo que puedes pedir</span>
+    <h2>Servicios</h2>
+    <ul class="servicios">
+        {% for categoria in categorias %}
+            <li>
+                <strong>{{ categoria.nombre }}</strong>
+                {% if categoria.descripcion %}
+                    <span>{{ categoria.descripcion }}</span>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="seccion">
+    <span class="seccion-etiqueta">Paso a paso</span>
+    <h2>¿Cómo funciona?</h2>
+    <ol class="pasos">
+        <li>Te registras como cliente e indicas tu zona.</li>
+        <li>Mandas una solicitud con el servicio, la dirección y la fecha.</li>
+        <li>Un técnico de tu zona acepta la solicitud y va a tu domicilio.</li>
+        <li>Al terminar, calificas el servicio y queda en tu historial.</li>
+    </ol>
+</section>
+
+<section class="seccion">
+    <span class="seccion-etiqueta">Dónde trabajamos</span>
+    <h2>Zonas con servicio</h2>
+    <ul class="zonas">
+        {% for zona in zonas %}
+            <li>{{ zona.nombre }}</li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="cierre">
+    <p>Tu casa en orden, con técnicos de tu colonia.</p>
+</section>
 {% endblock %}

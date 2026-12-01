@@ -37,6 +37,12 @@ class Config:
     ADMIN_CORREO = os.environ.get("ADMIN_CORREO", "admin@servifacil.com")
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 
+    # Chats con IA: sin GEMINI_API_KEY se muestran como no disponibles
+    GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+    GEMINI_MODELO = os.environ.get("GEMINI_MODELO", "gemini-3.8-flash")
+    # Mensajes por usuario al día, para no agotar la cuota gratuita
+    IA_LIMITE_DIARIO = int(os.environ.get("IA_LIMITE_DIARIO", "30"))
+
     # Cuentas y solicitudes de ejemplo para presentar la aplicación
     # (DEMO_DATOS=0 las desactiva; ver app/demo.py)
     DEMO_DATOS = os.environ.get("DEMO_DATOS", "1") == "1"

@@ -7,13 +7,17 @@ Cada prueba usa una base de datos SQLite en memoria, así que no toca
 instance/servifacil.db.
 """
 import io
+import json
 import unittest
 from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from config import Config
 from app import create_app, db
 from app.demo import PASSWORD_DEMO, SOLICITUDES, cargar_demo
 from app.fechas import hoy_durango
+from app.ia.herramientas import contar_solicitudes, ejecutar_analista
 from app.migraciones import agregar_columnas_faltantes
 from app.models import (
     Calificacion, Categoria, FotoTecnico, Solicitud, Tecnico, Usuario, Zona,
@@ -475,10 +479,236 @@ class PruebasAdministracion(PruebaBase):
         with self.app.app_context():
             self.assertEqual(Tecnico.query.first().calificacion_resumen, (None, 0))
 
+    def solicitud_de_prueba(self, cancelar=True):
+        self.registrar("tecnico", "juan@ejemplo.com", categorias=[PLOMERIA])
+        cliente = self.registrar("cliente", "maria@ejemplo.com")
+        self.solicitar(cliente)
+        if cancelar:
+            cliente.post("/solicitud/1/cancelar")
+        return cliente
+
+    def existe_solicitud(self):
+        with self.app.app_context():
+            return db.session.get(Solicitud, 1) is not None
+
+    def test_eliminar_solicitud_cancelada(self):
+        self.solicitud_de_prueba()
+        r = self.admin.post("/admin/solicitudes/1/eliminar", follow_redirects=True)
+        self.assertFalse(self.existe_solicitud())
+        self.assertIn("Se eliminó la solicitud #1", r.get_data(as_text=True))
+
+    def test_no_se_elimina_una_solicitud_sin_cancelar(self):
+        self.solicitud_de_prueba(cancelar=False)
+        self.admin.post("/admin/solicitudes/1/eliminar")
+        self.assertTrue(self.existe_solicitud())
+
+    def test_solo_el_administrador_elimina_solicitudes(self):
+        cliente = self.solicitud_de_prueba()
+        cliente.post("/admin/solicitudes/1/eliminar")
+        self.assertTrue(self.existe_solicitud())
+
+    def test_boton_eliminar_solo_en_canceladas(self):
+        self.solicitud_de_prueba(cancelar=False)
+        ruta = "/admin/solicitudes/1/eliminar"
+        self.assertNotIn(ruta, self.admin.get("/dashboard").get_data(as_text=True))
+        with self.app.app_context():
+            db.session.get(Solicitud, 1).estado = "cancelado"
+            db.session.commit()
+        self.assertIn(ruta, self.admin.get("/dashboard").get_data(as_text=True))
+
     def test_reportes(self):
         html = self.admin.get("/admin/reportes").get_data(as_text=True)
         self.assertIn("Servicios por categoría", html)
         self.assertIn("Técnicos mejor calificados", html)
+
+
+# =========================================================
+# FUNCIONES CON IA (SE SIMULA A GEMINI, SIN LLAMADAS REALES)
+# =========================================================
+
+class ConfigConIA(ConfigPruebas):
+    GEMINI_API_KEY = "llave-de-pruebas"
+    IA_LIMITE_DIARIO = 3
+
+
+def llamada(nombre, **argumentos):
+    return SimpleNamespace(type="function_call", id=f"id-{nombre}", name=nombre,
+                           arguments=argumentos)
+
+
+def turno(*pasos, texto=None, ident="i1"):
+    return SimpleNamespace(id=ident, steps=list(pasos), output_text=texto)
+
+
+class GeminiFalso:
+    """Devuelve en orden las respuestas dadas y guarda lo que se le envió."""
+
+    def __init__(self, *respuestas):
+        self.respuestas = list(respuestas)
+        self.peticiones = []
+        self.interactions = self
+
+    def create(self, **peticion):
+        self.peticiones.append(dict(peticion))
+        respuesta = self.respuestas.pop(0)
+        if isinstance(respuesta, Exception):
+            raise respuesta
+        return respuesta
+
+
+class PruebasIA(PruebaBase):
+
+    def setUp(self):
+        self.app = create_app(ConfigConIA)
+        self.plomero = self.registrar("tecnico", "juan@ejemplo.com",
+                                      categorias=[PLOMERIA], telefono="6181112233")
+        self.cliente = self.registrar("cliente", "maria@ejemplo.com")
+        self.admin = self.app.test_client()
+        self.admin.post("/login", data=dict(
+            correo="admin@servifacil.com", password="admin-de-pruebas"))
+
+    def enviar(self, navegador, ruta, gemini, mensaje="Hola"):
+        with patch("app.ia.gemini.crear_cliente", return_value=gemini):
+            return navegador.post(ruta, json=dict(mensaje=mensaje))
+
+    def preguntar(self, gemini, mensaje="Hola"):
+        return self.enviar(self.cliente, "/asistente/mensaje", gemini, mensaje)
+
+    def analizar(self, gemini, mensaje="Hola"):
+        return self.enviar(self.admin, "/admin/analista/mensaje", gemini, mensaje)
+
+    def test_permisos_por_rol(self):
+        self.assertEqual(self.cliente.get("/asistente").status_code, 200)
+        self.assertEqual(self.admin.get("/admin/analista").status_code, 200)
+        self.assertEqual(self.cliente.get("/admin/analista").status_code, 302)
+        self.assertEqual(self.plomero.get("/asistente").status_code, 302)
+        r = self.cliente.post("/admin/analista/mensaje", json=dict(mensaje="Hola"))
+        self.assertEqual(r.status_code, 302)
+
+    def test_asistente_recomienda_tecnicos_reales(self):
+        gemini = GeminiFalso(
+            turno(llamada("buscar_tecnicos", servicio="Plomería",
+                          descripcion="Fuga bajo el fregadero")),
+            turno(texto="Te recomiendo a Juan.", ident="i2"),
+        )
+        r = self.preguntar(gemini, "Sale agua del fregadero")
+        datos = r.get_json()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(datos["respuesta"], "Te recomiendo a Juan.")
+        self.assertEqual(datos["tecnicos"][0]["nombre"], "Juan")
+        self.assertEqual(gemini.peticiones[1]["previous_interaction_id"], "i1")
+        enviado = gemini.peticiones[1]["input"][0]
+        self.assertEqual(enviado["call_id"], "id-buscar_tecnicos")
+        self.assertIn("Juan", enviado["result"][0]["text"])
+
+    def test_a_la_ia_no_le_llegan_datos_privados(self):
+        gemini = GeminiFalso(
+            turno(llamada("buscar_tecnicos", servicio="Plomería", descripcion="Fuga")),
+            turno(texto="Listo", ident="i2"),
+        )
+        self.preguntar(gemini)
+        enviado = gemini.peticiones[1]["input"][0]["result"][0]["text"]
+        self.assertNotIn("6181112233", enviado)
+        self.assertNotIn("juan@ejemplo.com", enviado)
+
+    def test_enlace_del_asistente_llena_el_formulario(self):
+        gemini = GeminiFalso(
+            turno(llamada("buscar_tecnicos", servicio="Plomería",
+                          descripcion="Fuga bajo el fregadero")),
+            turno(texto="Listo", ident="i2"),
+        )
+        url = self.preguntar(gemini).get_json()["tecnicos"][0]["url"]
+        html = self.cliente.get(url).get_data(as_text=True)
+        self.assertIn("Fuga bajo el fregadero</textarea>", html)
+        self.assertRegex(html, rf'value="{PLOMERIA}"\s+selected')
+
+    def test_asistente_no_crea_solicitudes(self):
+        gemini = GeminiFalso(
+            turno(llamada("buscar_tecnicos", servicio="Plomería", descripcion="Fuga")),
+            turno(texto="Listo", ident="i2"),
+        )
+        self.preguntar(gemini)
+        with self.app.app_context():
+            self.assertEqual(Solicitud.query.count(), 0)
+
+    def test_funcion_desconocida_no_se_ejecuta(self):
+        gemini = GeminiFalso(
+            turno(llamada("borrar_todo")), turno(texto="No puedo.", ident="i2"),
+        )
+        self.preguntar(gemini)
+        self.assertIn("error", gemini.peticiones[1]["input"][0]["result"][0]["text"])
+
+    def test_conversacion_continua_con_la_interaccion_anterior(self):
+        self.preguntar(GeminiFalso(turno(texto="¿Dónde?", ident="i7")))
+        gemini = GeminiFalso(turno(texto="Gracias", ident="i8"))
+        self.preguntar(gemini, "En la cocina")
+        self.assertEqual(gemini.peticiones[0]["previous_interaction_id"], "i7")
+
+    def test_limite_diario(self):
+        for _ in range(3):
+            self.preguntar(GeminiFalso(turno(texto="Hola")))
+        gemini = GeminiFalso()
+        r = self.preguntar(gemini)
+        self.assertEqual(r.status_code, 429)
+        self.assertEqual(gemini.peticiones, [])
+
+    def test_mensaje_invalido(self):
+        self.assertEqual(self.preguntar(GeminiFalso(), "  ").status_code, 400)
+        self.assertEqual(self.preguntar(GeminiFalso(), "a" * 501).status_code, 400)
+
+    def test_falla_de_gemini_no_rompe_la_app(self):
+        r = self.preguntar(GeminiFalso(RuntimeError("sin conexión")))
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("no está disponible", r.get_json()["error"])
+        self.assertEqual(self.cliente.get("/dashboard").status_code, 200)
+
+    def test_cuota_agotada(self):
+        error = RuntimeError("cuota")
+        error.status_code = 429
+        r = self.preguntar(GeminiFalso(error))
+        self.assertEqual(r.status_code, 503)
+        self.assertIn("cuota", r.get_json()["error"])
+
+    def test_sin_llave_el_chat_se_avisa_como_no_disponible(self):
+        self.app.config["GEMINI_API_KEY"] = None
+        html = self.cliente.get("/asistente").get_data(as_text=True)
+        self.assertIn("no está disponible", html)
+        self.assertEqual(self.preguntar(GeminiFalso()).status_code, 503)
+
+    def test_analista_cuenta_con_cifras_de_la_base(self):
+        self.solicitar(self.cliente)
+        self.solicitar(self.cliente)
+        gemini = GeminiFalso(
+            turno(llamada("contar_solicitudes", agrupar_por="categoria",
+                          estado="pendiente")),
+            turno(texto="Plomería tiene 2.", ident="i2"),
+        )
+        r = self.analizar(gemini)
+        self.assertEqual(r.get_json()["respuesta"], "Plomería tiene 2.")
+        resultado = json.loads(gemini.peticiones[1]["input"][0]["result"][0]["text"])
+        self.assertEqual(resultado, {"total": 2, "grupos": [
+            {"grupo": "Plomería", "solicitudes": 2}]})
+
+    def test_analista_filtra_por_fechas(self):
+        self.solicitar(self.cliente, dias=1)
+        self.solicitar(self.cliente, dias=10)
+        with self.app.app_context():
+            datos = contar_solicitudes("estado", hasta=self.fecha(5))
+            self.assertEqual(datos["total"], 1)
+            self.assertIn("error", contar_solicitudes("estado", desde="ayer"))
+
+    def test_analista_calificaciones_y_tecnicos(self):
+        self.solicitar(self.cliente)
+        for accion in ("aceptar", "en_camino", "terminar"):
+            self.plomero.post("/solicitud/1/estado", data=dict(accion=accion))
+        self.cliente.post("/solicitud/1/calificar", data=dict(estrellas="4"))
+        with self.app.app_context():
+            datos = ejecutar_analista("calificaciones_tecnicos", {"orden": "peores"})
+            self.assertEqual(datos["tecnicos"], [
+                {"nombre": "Juan", "promedio": 4.0, "resenas": 1}])
+            datos = ejecutar_analista("contar_tecnicos", {"agrupar_por": "categoria"})
+            self.assertEqual(datos["grupos"][0], {"grupo": "Plomería", "tecnicos": 1})
+            self.assertIn("error", ejecutar_analista("contar_tecnicos", {"x": 1}))
 
 
 # =========================================================

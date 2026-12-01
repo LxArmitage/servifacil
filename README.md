@@ -51,6 +51,8 @@ de María y ella tiene un servicio **Terminado** por calificar.
 - Cancelación de una solicitud mientras está pendiente.
 - Calificación de 1 a 5 estrellas con comentario al terminar el servicio.
 - Historial de servicios terminados, rechazados y cancelados.
+- Asistente de Solicitud: chat con IA que identifica el servicio a partir del
+  problema, recomienda técnicos reales y abre el formulario ya lleno.
 
 ### Técnico
 - Registro con los servicios que ofrece.
@@ -64,6 +66,9 @@ de María y ella tiene un servicio **Terminado** por calificar.
 - Catálogos: agregar, editar, activar y desactivar categorías y zonas.
 - Usuarios: suspender y reactivar cuentas.
 - Reseñas: ocultar o mostrar reseñas; las ocultas no cuentan para el promedio.
+- Solicitudes: eliminar las canceladas.
+- Analista de Reportes: chat con IA que responde preguntas sobre el uso de la
+  plataforma con cifras de la base de datos.
 - Reportes: resumen general, servicios por categoría, técnicos mejor calificados
   y solicitudes por zona.
 
@@ -106,6 +111,22 @@ Los estados solo avanzan en ese orden y únicamente los cambia el técnico asign
 - Las categorías y zonas no se borran, se desactivan, para conservar las
   solicitudes anteriores.
 
+## Funciones con inteligencia artificial
+
+Los dos chats usan Gemini 3.8 Flash con el plan gratuito de la API de Gemini y
+llamadas a funciones: el modelo pide una consulta por su nombre, la aplicación la
+ejecuta y le devuelve el resultado. El modelo no escribe SQL ni entra a la base.
+
+- Las consultas son de solo lectura; a la IA solo le llegan nombres, zonas y cifras.
+- El Asistente nunca envía una solicitud: el cliente revisa el formulario y lo envía.
+- Cada usuario tiene un límite diario de mensajes (`IA_LIMITE_DIARIO`, 30 por omisión).
+- Sin llave, o si la IA falla, los chats lo avisan y el resto de la app sigue igual.
+- En el plan gratuito, Google puede usar lo enviado para mejorar sus productos; por
+  eso la demostración usa datos ficticios.
+
+Para activarlos, obtener una llave gratuita en Google AI Studio y guardarla en la
+variable de entorno `GEMINI_API_KEY`.
+
 ## Tecnologías
 
 | Parte | Herramienta |
@@ -114,6 +135,7 @@ Los estados solo avanzan en ese orden y únicamente los cambia el técnico asign
 | Datos | Flask-SQLAlchemy; PostgreSQL en la nube y SQLite en local |
 | Sesiones y seguridad | Flask-Login, Flask-WTF (CSRF), hash de Werkzeug |
 | Interfaz | HTML5, CSS3, Bootstrap 5 y `static/css/estilos.css` |
+| Inteligencia artificial | Gemini 3.8 Flash con el SDK `google-genai` |
 | Despliegue | Render, Gunicorn |
 | Control de versiones | Git y GitHub |
 | Pruebas | `unittest` |
@@ -139,6 +161,7 @@ Navegador ──HTTPS──► Render ──► Gunicorn + Flask ──► Postg
 | `zonas` | Colonias y ciudades con servicio | Clientes, técnicos y solicitudes |
 | `solicitudes` | Fecha, dirección, descripción y estado | 1 cliente, 1 técnico, 1 categoría, 1 zona |
 | `calificaciones` | Estrellas, comentario y si es visible | 1 a 1 con `solicitudes` |
+| `mensajes_ia` | Mensajes de los chats con IA | N a 1 con `usuarios` |
 
 Las tablas, las zonas, las categorías iniciales y el administrador se crean solos
 al arrancar. `app/migraciones.py` agrega a las tablas existentes las columnas que
@@ -166,8 +189,9 @@ servifacil/
 │   ├── main/routes.py       # inicio y paneles por rol
 │   ├── servicios/routes.py  # perfil, búsqueda, solicitudes y calificaciones
 │   ├── admin/routes.py      # catálogos, usuarios, reseñas y reportes
+│   ├── ia/                  # chats con IA: rutas, Gemini y consultas permitidas
 │   ├── templates/           # páginas Jinja2
-│   └── static/css/          # hoja de estilos
+│   └── static/              # hoja de estilos y JavaScript de los chats
 └── tests/
     └── test_servifacil.py   # pruebas automáticas
 ```
@@ -191,7 +215,10 @@ servifacil/
 | `/admin/catalogos` | Admin | Categorías y zonas |
 | `/admin/usuarios` | Admin | Suspender o reactivar cuentas |
 | `/admin/resenas` | Admin | Ocultar o mostrar reseñas |
+| `/admin/solicitudes/<id>/eliminar` | Admin | Eliminar una solicitud cancelada |
 | `/admin/reportes` | Admin | Reportes de uso |
+| `/asistente` | Cliente | Chat del Asistente de Solicitud |
+| `/admin/analista` | Admin | Chat del Analista de Reportes |
 
 ## Instalación en local
 
@@ -217,8 +244,9 @@ contraseña de `ADMIN_PASSWORD`; clientes y técnicos se crean en *Registrarse*.
 python -m unittest discover -s tests -v
 ```
 
-Son 51 pruebas de registro, perfil, solicitudes, estados, calificaciones, foto,
-administración, seguridad y datos de ejemplo. Usan una base de datos en memoria.
+Son 70 pruebas de registro, perfil, solicitudes, estados, calificaciones, foto,
+administración, seguridad, datos de ejemplo y funciones con IA. Usan una base de
+datos en memoria y simulan a Gemini, así que no necesitan llave ni consumen cuota.
 
 ## Despliegue en Render
 
@@ -237,6 +265,9 @@ Cada cambio en la rama `main` se despliega de forma automática.
 | `SECRET_KEY` | Firmar las sesiones | Se genera al azar |
 | `ADMIN_PASSWORD` | Contraseña del administrador | Se escribe al crear el Blueprint |
 | `ADMIN_CORREO` | Correo del administrador (opcional) | `admin@servifacil.com` |
+| `GEMINI_API_KEY` | Llave para los chats con IA | Se escribe en *Environment* |
+| `GEMINI_MODELO` | Modelo de Gemini (opcional) | `gemini-3.8-flash` |
+| `IA_LIMITE_DIARIO` | Mensajes por usuario al día (opcional) | `30` |
 
 ## Seguridad
 

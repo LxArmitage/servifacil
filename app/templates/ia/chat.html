@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ titulo }} — ServiFácil{% endblock %}
+
+{% block ancho %}contenedor-medio{% endblock %}
+
+{% block contenido %}
+<h1>{{ titulo }}</h1>
+<p class="subtitulo">{{ subtitulo }}</p>
+
+{% if not disponible %}
+<div class="alert alert-warning">
+    El chat no está disponible en este momento. El resto de ServiFácil funciona
+    con normalidad.
+</div>
+{% endif %}
+
+<div id="chat-mensajes" class="chat-mensajes" aria-live="polite">
+    {% for m in mensajes %}
+    <div class="chat-mensaje chat-{{ m.autor }}">{{ m.texto }}</div>
+    {% endfor %}
+</div>
+
+<div id="chat-tecnicos"></div>
+
+<form id="chat-formulario" class="chat-formulario"
+      data-url="{{ url_for(url_mensaje) }}" data-csrf="{{ csrf_token() }}">
+    <label for="chat-texto" class="form-label">Tu mensaje</label>
+    <textarea id="chat-texto" class="form-control" rows="2" maxlength="{{ maximo }}"
+              placeholder="{{ ejemplo }}" required
+              {% if not disponible %}disabled{% endif %}></textarea>
+    <div class="botones">
+        <button type="submit" class="btn btn-primary"
+                {% if not disponible %}disabled{% endif %}>Enviar</button>
+    </div>
+</form>
+
+<p class="chat-aviso">
+    Las respuestas las genera una IA y pueden tener errores. No escribas contraseñas
+    ni datos personales.
+</p>
+
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}
