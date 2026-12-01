@@ -1089,3 +1089,246 @@ footer {
     }
 
 }
+
+
+/* =========================================
+   PORTADA: ENTRADA, ILUSTRACIÓN Y MOVIMIENTO
+   ========================================= */
+
+/* Pantalla de entrada: solo se ve cuando portada.js la activa */
+.intro {
+    display: none;
+}
+
+
+.intro.intro-activa {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    background-color: var(--naranja);
+    cursor: pointer;
+    animation: intro-sube 650ms cubic-bezier(0.77, 0, 0.175, 1) 1.3s forwards;
+}
+
+
+.intro-logo {
+    padding: 18px 42px 22px;
+    border-radius: 999px;
+    background-color: var(--negro);
+    color: var(--crema);
+    font-family: var(--letra-titulos);
+    font-size: clamp(2.6rem, 9vw, 5.5rem);
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    animation: logo-lanzado 900ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+
+/* El logo entra desde abajo girando y cae con un pequeño rebote */
+@keyframes logo-lanzado {
+    from {
+        opacity: 0;
+        transform: translateY(70vh) rotate(-38deg) scale(0.6);
+    }
+    60% {
+        opacity: 1;
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) rotate(-6deg) scale(1);
+    }
+}
+
+
+@keyframes intro-sube {
+    to {
+        transform: translateY(-100%);
+    }
+}
+
+
+/* Títulos letra por letra */
+.palabra {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    padding-bottom: 0.06em;
+}
+
+
+.letra {
+    display: inline-block;
+    animation: letra-sube 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+
+@keyframes letra-sube {
+    from {
+        transform: translateY(105%) rotate(6deg);
+    }
+    to {
+        transform: translateY(0) rotate(0);
+    }
+}
+
+
+/* Secciones que aparecen al llegar a ellas (solo con JavaScript) */
+.con-movimiento [data-revelar] {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 600ms cubic-bezier(0.23, 1, 0.32, 1),
+                transform 600ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+
+.con-movimiento [data-revelar].visible {
+    opacity: 1;
+    transform: none;
+}
+
+
+/* Las tarjetas de servicios conservan su efecto al pasar el cursor */
+.con-movimiento .servicios li.visible {
+    transition: opacity 600ms cubic-bezier(0.23, 1, 0.32, 1),
+                transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+                background-color 180ms ease;
+}
+
+
+/* Ilustración */
+.ilustracion-marco {
+    max-width: 760px;
+    margin: 36px auto -20px;
+}
+
+
+.ilustracion {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+
+.ilustracion .contorno {
+    stroke: var(--negro);
+    stroke-width: 4;
+    stroke-linejoin: round;
+}
+
+
+.ilustracion .contorno-libre {
+    fill: none;
+    stroke: var(--negro);
+    stroke-width: 4;
+    stroke-linecap: round;
+}
+
+
+.ilustracion .relleno-negro { fill: var(--negro); }
+.ilustracion .relleno-naranja { fill: var(--naranja); }
+.ilustracion .relleno-crema { fill: var(--crema); }
+
+
+.ilustracion .trazo-negro,
+.ilustracion .trazo-naranja,
+.ilustracion .trazo-crema {
+    fill: none;
+    stroke-linecap: round;
+}
+
+
+.ilustracion .trazo-negro { stroke: var(--negro); }
+.ilustracion .trazo-naranja { stroke: var(--naranja); }
+.ilustracion .trazo-crema { stroke: var(--crema); }
+
+
+.ilustracion .letrero {
+    font-family: var(--letra-titulos);
+    font-size: 64px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    text-anchor: middle;
+    fill: var(--naranja);
+}
+
+
+.ilustracion .pierna {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+}
+
+
+/* Caminata: piernas alternadas y un pequeño rebote del cuerpo */
+.ilustracion .pierna-a {
+    animation: paso 900ms ease-in-out infinite alternate;
+}
+
+
+.ilustracion .pierna-b {
+    animation: paso 900ms ease-in-out infinite alternate-reverse;
+}
+
+
+.ilustracion .cuerpo {
+    animation: rebote 450ms ease-in-out infinite alternate;
+}
+
+
+.ilustracion .persona-2 .pierna-a,
+.ilustracion .persona-2 .pierna-b,
+.ilustracion .persona-2 .cuerpo {
+    animation-delay: -220ms;
+}
+
+
+@keyframes paso {
+    from { transform: rotate(-13deg); }
+    to { transform: rotate(13deg); }
+}
+
+
+@keyframes rebote {
+    from { transform: translateY(0); }
+    to { transform: translateY(-6px); }
+}
+
+
+/* Las personas entran caminando desde los lados */
+.con-movimiento .persona-1 {
+    animation: entra-izquierda 1.2s cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: var(--retraso-ilustracion, 0.3s);
+}
+
+
+.con-movimiento .persona-2 {
+    animation: entra-derecha 1.2s cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: var(--retraso-ilustracion, 0.3s);
+}
+
+
+@keyframes entra-izquierda {
+    from { transform: translateX(-260px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+
+@keyframes entra-derecha {
+    from { transform: translateX(260px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ilustracion .pierna-a,
+    .ilustracion .pierna-b,
+    .ilustracion .cuerpo,
+    .letra {
+        animation: none;
+    }
+
+}

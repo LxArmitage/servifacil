@@ -4,9 +4,15 @@
 {% block ancho %}contenedor-portada{% endblock %}
 
 {% block contenido %}
+{# Pantalla de entrada: el logo se lanza y la pantalla sube. Si no hay
+   JavaScript no se muestra (portada.js la activa). #}
+<div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-logo">ServiFácil</div>
+</div>
+
 <section class="portada">
     <span class="portada-etiqueta">Victoria de Durango, Dgo.</span>
-    <h1>¿Se descompuso algo en casa?</h1>
+    <h1 data-letras>¿Se descompuso algo en casa?</h1>
     <p class="portada-texto">
         Encuentra un técnico de tu zona, mándale tu solicitud y sigue el servicio
         hasta que quede terminado.
@@ -22,15 +28,15 @@
     <p class="portada-nota">
         ¿Ofreces servicios? Regístrate como técnico para recibir solicitudes.
     </p>
+    <div class="ilustracion-marco">
+        {% include "_ilustracion.html" %}
+    </div>
 </section>
 
 {# La lista va dos veces para que la franja se deslice sin cortes #}
 <div class="franja" aria-hidden="true">
     <div class="franja-pista">
-        {% for vuelta in range(2) %}
-            {% for categoria in categorias %}
-                <span>{{ categoria.nombre }} •</span>
-            {% endfor %}
+        {% for vuelta in range(4) %}
             {% for categoria in categorias %}
                 <span>{{ categoria.nombre }} •</span>
             {% endfor %}
@@ -40,10 +46,10 @@
 
 <section class="seccion">
     <span class="seccion-etiqueta">Lo que puedes pedir</span>
-    <h2>Servicios</h2>
+    <h2 data-revelar>Servicios</h2>
     <ul class="servicios">
         {% for categoria in categorias %}
-            <li>
+            <li data-revelar style="--i: {{ loop.index0 }}">
                 <strong>{{ categoria.nombre }}</strong>
                 {% if categoria.descripcion %}
                     <span>{{ categoria.descripcion }}</span>
@@ -55,19 +61,19 @@
 
 <section class="seccion">
     <span class="seccion-etiqueta">Paso a paso</span>
-    <h2>¿Cómo funciona?</h2>
+    <h2 data-revelar>¿Cómo funciona?</h2>
     <ol class="pasos">
-        <li>Te registras como cliente e indicas tu zona.</li>
-        <li>Mandas una solicitud con el servicio, la dirección y la fecha.</li>
-        <li>Un técnico de tu zona acepta la solicitud y va a tu domicilio.</li>
-        <li>Al terminar, calificas el servicio y queda en tu historial.</li>
+        <li data-revelar style="--i: 0">Te registras como cliente e indicas tu zona.</li>
+        <li data-revelar style="--i: 1">Mandas una solicitud con el servicio, la dirección y la fecha.</li>
+        <li data-revelar style="--i: 2">Un técnico de tu zona acepta la solicitud y va a tu domicilio.</li>
+        <li data-revelar style="--i: 3">Al terminar, calificas el servicio y queda en tu historial.</li>
     </ol>
 </section>
 
 <section class="seccion">
     <span class="seccion-etiqueta">Dónde trabajamos</span>
-    <h2>Zonas con servicio</h2>
-    <ul class="zonas">
+    <h2 data-revelar>Zonas con servicio</h2>
+    <ul class="zonas" data-revelar>
         {% for zona in zonas %}
             <li>{{ zona.nombre }}</li>
         {% endfor %}
@@ -75,6 +81,8 @@
 </section>
 
 <section class="cierre">
-    <p>Tu casa en orden, con técnicos de tu colonia.</p>
+    <p data-revelar>Tu casa en orden, con técnicos de tu colonia.</p>
 </section>
+
+<script src="{{ url_for('static', filename='js/portada.js') }}"></script>
 {% endblock %}

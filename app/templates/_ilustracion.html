@@ -1,0 +1,81 @@
+{# Ilustración de la portada: dos personas caminando con el logo.
+   Las extremidades se dibujan con dos trazos encimados (contorno negro y
+   relleno de color), por eso cada brazo y pierna aparece dos veces. #}
+<svg class="ilustracion" viewBox="0 0 900 440" role="img"
+     aria-label="Dos personas caminan cargando letreros que dicen Servi y Fácil">
+
+    <!-- ===== Persona 1: técnico con gorra ===== -->
+    <g class="persona persona-1">
+        <g class="cuerpo">
+            <!-- Pierna de atrás -->
+            <g class="pierna pierna-b">
+                <path d="M300 292 L292 400" class="trazo-negro" stroke-width="30"/>
+                <path d="M300 292 L292 400" class="trazo-crema" stroke-width="24"/>
+                <ellipse cx="282" cy="406" rx="22" ry="9" class="relleno-negro"/>
+            </g>
+            <!-- Torso (overol) -->
+            <path d="M262 150 Q300 132 338 150 L346 300 L256 300 Z"
+                  class="relleno-naranja contorno"/>
+            <!-- Pierna de enfrente -->
+            <g class="pierna pierna-a">
+                <path d="M316 292 L326 400" class="trazo-negro" stroke-width="30"/>
+                <path d="M316 292 L326 400" class="trazo-crema" stroke-width="24"/>
+                <ellipse cx="338" cy="406" rx="22" ry="9" class="relleno-negro"/>
+            </g>
+            <!-- Cabeza -->
+            <circle cx="300" cy="100" r="36" class="relleno-crema contorno"/>
+            <!-- Gorra -->
+            <path d="M265 92 Q268 56 302 56 Q336 58 336 92 Z" class="relleno-naranja contorno"/>
+            <path d="M330 88 Q352 88 362 96" class="contorno-libre" stroke-width="5"/>
+            <circle cx="314" cy="102" r="3.5" class="relleno-negro"/>
+            <path d="M306 117 Q316 123 326 116" class="contorno-libre"/>
+            <!-- Letrero -->
+            <g transform="rotate(-5 255 240)">
+                <rect x="140" y="178" width="230" height="124" class="relleno-crema contorno"/>
+                <text x="255" y="263" class="letrero">SERVI</text>
+            </g>
+            <!-- Brazo que sostiene el letrero -->
+            <path d="M322 156 Q352 162 350 182" class="trazo-negro" stroke-width="26"/>
+            <path d="M322 156 Q352 162 350 182" class="trazo-naranja" stroke-width="20"/>
+            <circle cx="350" cy="186" r="12" class="relleno-crema contorno"/>
+        </g>
+    </g>
+
+    <!-- ===== Persona 2: técnica con chongo ===== -->
+    <g class="persona persona-2">
+        <g class="cuerpo">
+            <g class="pierna pierna-b">
+                <path d="M620 292 L612 400" class="trazo-negro" stroke-width="30"/>
+                <path d="M620 292 L612 400" class="trazo-naranja" stroke-width="24"/>
+                <ellipse cx="602" cy="406" rx="22" ry="9" class="relleno-negro"/>
+            </g>
+            <!-- Torso (camisa) -->
+            <path d="M584 150 Q622 134 658 150 L664 300 L576 300 Z"
+                  class="relleno-crema contorno"/>
+            <g class="pierna pierna-a">
+                <path d="M638 292 L648 400" class="trazo-negro" stroke-width="30"/>
+                <path d="M638 292 L648 400" class="trazo-naranja" stroke-width="24"/>
+                <ellipse cx="660" cy="406" rx="22" ry="9" class="relleno-negro"/>
+            </g>
+            <!-- Cabeza y cabello -->
+            <circle cx="652" cy="50" r="18" class="relleno-negro"/>
+            <circle cx="622" cy="100" r="36" class="relleno-crema contorno"/>
+            <path d="M586 104 Q580 62 620 62 Q660 62 658 92 Q630 86 612 70 Q604 92 586 104 Z"
+                  class="relleno-negro"/>
+            <circle cx="638" cy="104" r="3.5" class="relleno-negro"/>
+            <path d="M630 119 Q640 125 650 118" class="contorno-libre"/>
+            <!-- Letrero -->
+            <g transform="rotate(5 655 240)">
+                <rect x="540" y="178" width="230" height="124" class="relleno-crema contorno"/>
+                <text x="655" y="263" class="letrero">FÁCIL</text>
+            </g>
+            <!-- Brazo -->
+            <path d="M648 156 Q694 160 700 184" class="trazo-negro" stroke-width="26"/>
+            <path d="M648 156 Q694 160 700 184" class="trazo-crema" stroke-width="20"/>
+            <circle cx="700" cy="188" r="12" class="relleno-crema contorno"/>
+        </g>
+    </g>
+
+    <!-- Suelo -->
+    <path d="M80 418 L820 418" class="contorno-libre suelo" stroke-width="3"/>
+</svg>
