@@ -638,6 +638,13 @@ class PruebasIA(PruebaBase):
         with self.app.app_context():
             self.assertEqual(Solicitud.query.count(), 0)
 
+    def test_resultados_con_decimal(self):
+        # PostgreSQL entrega promedios como Decimal; SQLite como float
+        from decimal import Decimal
+        from app.ia.gemini import resultado_de
+        paso = resultado_de(llamada("f"), lambda n, a: {"promedio": Decimal("4.5")})
+        self.assertEqual(json.loads(paso["result"][0]["text"]), {"promedio": 4.5})
+
     def test_funcion_desconocida_no_se_ejecuta(self):
         gemini = GeminiFalso(
             turno(llamada("borrar_todo")), turno(texto="No puedo.", ident="i2"),

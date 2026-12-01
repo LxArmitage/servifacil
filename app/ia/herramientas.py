@@ -74,7 +74,8 @@ def buscar_tecnicos(cliente, servicio, descripcion):
         tarjetas.append({
             "nombre": tecnico.usuario.nombre,
             "zona": str(tecnico.zona) if tecnico.zona else "Sin zona",
-            "calificacion": promedio,
+            # PostgreSQL devuelve el promedio como Decimal
+            "calificacion": float(promedio) if promedio is not None else None,
             "resenas": resenas,
             "url": url_for(
                 "servicios.solicitar", tecnico_id=tecnico.id,

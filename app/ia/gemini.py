@@ -7,6 +7,7 @@ Si un modelo está saturado o falla, se intenta con el siguiente de
 GEMINI_MODELOS, así el chat sigue respondiendo.
 """
 import json
+from decimal import Decimal
 
 from flask import current_app
 
@@ -33,6 +34,13 @@ def crear_cliente():
     )
 
 
+def a_json(valor):
+    """Valores que json no convierte solo (PostgreSQL entrega Decimal)."""
+    if isinstance(valor, Decimal):
+        return float(valor)
+    return str(valor)
+
+
 def resultado_de(llamada, ejecutar):
     return {
         "type": "function_result",
@@ -40,6 +48,7 @@ def resultado_de(llamada, ejecutar):
         "call_id": llamada.id,
         "result": [{"type": "text", "text": json.dumps(
             ejecutar(llamada.name, llamada.arguments or {}), ensure_ascii=False,
+            default=a_json,
         )}],
     }
 
