@@ -14,13 +14,15 @@ from flask import current_app
 
 # Vueltas máximas de función y respuesta en un solo mensaje del usuario
 MAX_VUELTAS = 4
-TIEMPO_MAXIMO_MS = 25_000
+# Tope por llamada: un modelo sano contesta en pocos segundos; si tarda más
+# se pasa al siguiente en vez de hacer esperar al usuario
+TIEMPO_MAXIMO_MS = 15_000
 
 # Modelos a los que se les pide razonar poco (documentado como "low")
 PENSAMIENTO_BAJO = {"gemini-3.8-flash", "gemini-3.6-flash"}
 
 # Un modelo saturado se salta durante unos minutos para no esperar su error
-PAUSA_SATURADO = 300
+PAUSA_SATURADO = 30 * 60
 _saturados = {}
 
 
@@ -60,8 +62,13 @@ def crear_cliente():
     from google import genai
     return genai.Client(
         api_key=current_app.config["GEMINI_API_KEY"],
-        # Sin reintentos: si un modelo está saturado se pasa al siguiente
-        http_options={"timeout": TIEMPO_MAXIMO_MS, "retry_options": {"attempts": 1}},
+        # Sin reintentos del SDK: si un modelo está saturado se pasa al
+        # siguiente. (attempts=1 aún hace un reintento; limitarlo a un código
+        # que la API no devuelve lo evita.)
+        http_options={
+            "timeout": TIEMPO_MAXIMO_MS,
+            "retry_options": {"attempts": 1, "http_status_codes": [599]},
+        },
     )
 
 
@@ -97,7 +104,8 @@ def conversar_con(cliente, modelo, mensaje, instrucciones, herramientas, ejecuta
     for _ in range(MAX_VUELTAS):
         if anterior:
             opciones["previous_interaction_id"] = anterior
-        respuesta = cliente.interactions.create(input=entrada, **opciones)
+        respuesta = cliente.interactions.create(
+            input=entrada, timeout=TIEMPO_MAXIMO_MS / 1000, **opciones)
         anterior = respuesta.id
         llamadas = [p for p in respuesta.steps or [] if p.type == "function_call"]
         if not llamadas:
@@ -141,7 +149,7 @@ def conversar(mensaje, instrucciones, herramientas, ejecutar, anterior=None):
             codigo = getattr(error, "status_code", None)
             if codigo == 429:
                 cuota_agotada = True
-            if codigo in (429, 500, 503):
+            if codigo in (429, 500, 503) or "timed out" in str(error).lower():
                 _saturados[modelo] = time.monotonic() + PAUSA_SATURADO
 
     if cuota_agotada:

@@ -113,8 +113,8 @@ Los estados solo avanzan en ese orden y únicamente los cambia el técnico asign
 
 ## Funciones con inteligencia artificial
 
-Los dos chats usan Gemini 3.8 Flash con el plan gratuito de la API de Gemini (si está
-saturado, pasan a Gemini 3.6 Flash o 3.5 Flash-Lite) y
+Los dos chats usan Gemini Flash con el plan gratuito de la API de Gemini: primero
+3.6 Flash y, si está saturado, 3.5 Flash-Lite o 3.8 Flash. Usan
 llamadas a funciones: el modelo pide una consulta por su nombre, la aplicación la
 ejecuta y le devuelve el resultado. El modelo no escribe SQL ni entra a la base.
 
@@ -267,7 +267,7 @@ Cada cambio en la rama `main` se despliega de forma automática.
 | `ADMIN_PASSWORD` | Contraseña del administrador | Se escribe al crear el Blueprint |
 | `ADMIN_CORREO` | Correo del administrador (opcional) | `admin@servifacil.com` |
 | `GEMINI_API_KEY` | Llave para los chats con IA | Se escribe en *Environment* |
-| `GEMINI_MODELOS` | Modelos en orden de uso; si uno está saturado se usa el siguiente (opcional) | `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite` |
+| `GEMINI_MODELOS` | Modelos en orden de uso; si uno está saturado se usa el siguiente (opcional) | `gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash` |
 | `IA_LIMITE_DIARIO` | Mensajes por usuario al día (opcional) | `30` |
 
 ## Seguridad
