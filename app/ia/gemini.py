@@ -7,6 +7,7 @@ Si un modelo está saturado o falla, se intenta con el siguiente de
 GEMINI_MODELOS, así el chat sigue respondiendo.
 """
 import json
+import time
 from decimal import Decimal
 
 from flask import current_app
@@ -14,6 +15,25 @@ from flask import current_app
 # Vueltas máximas de función y respuesta en un solo mensaje del usuario
 MAX_VUELTAS = 4
 TIEMPO_MAXIMO_MS = 25_000
+
+# Modelos a los que se les pide razonar poco (documentado como "low")
+PENSAMIENTO_BAJO = {"gemini-3.8-flash", "gemini-3.6-flash"}
+
+# Un modelo saturado se salta durante unos minutos para no esperar su error
+PAUSA_SATURADO = 300
+_saturados = {}
+
+
+def modelos_en_orden():
+    """GEMINI_MODELOS, con los saturados al final (no se descartan del todo)."""
+    ahora = time.monotonic()
+    modelos = current_app.config["GEMINI_MODELOS"]
+    libres = [m for m in modelos if _saturados.get(m, 0) <= ahora]
+    return libres + [m for m in modelos if m not in libres]
+
+
+def olvidar_saturados():
+    _saturados.clear()
 
 
 class IANoDisponible(Exception):
@@ -56,6 +76,9 @@ def resultado_de(llamada, ejecutar):
 def conversar_con(cliente, modelo, mensaje, instrucciones, herramientas, ejecutar,
                   anterior):
     opciones = dict(model=modelo, system_instruction=instrucciones, tools=herramientas)
+    if modelo in PENSAMIENTO_BAJO:
+        # Menos razonamiento interno = respuesta más rápida; basta para el chat
+        opciones["generation_config"] = {"thinking_level": "low"}
     entrada = mensaje
     for _ in range(MAX_VUELTAS):
         if anterior:
@@ -85,17 +108,20 @@ def conversar(mensaje, instrucciones, herramientas, ejecutar, anterior=None):
         current_app.logger.exception("No se pudo crear el cliente de Gemini")
         raise IANoDisponible("La IA no está disponible en este momento.") from error
 
-    for numero, modelo in enumerate(current_app.config["GEMINI_MODELOS"]):
+    for numero, modelo in enumerate(modelos_en_orden()):
         try:
             # El respaldo empieza la conversación de nuevo: el id anterior
-            # pertenece a otro modelo
+            # puede pertenecer a otro modelo
             return conversar_con(cliente, modelo, mensaje, instrucciones,
                                  herramientas, ejecutar,
                                  anterior if numero == 0 else None)
         except Exception as error:  # cualquier falla del servicio externo
             current_app.logger.warning("Falló Gemini con %s: %s", modelo, error)
-            if getattr(error, "status_code", None) == 429:
+            codigo = getattr(error, "status_code", None)
+            if codigo == 429:
                 cuota_agotada = True
+            if codigo in (429, 500, 503):
+                _saturados[modelo] = time.monotonic() + PAUSA_SATURADO
 
     if cuota_agotada:
         raise IANoDisponible(

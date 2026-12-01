@@ -17,6 +17,7 @@ from config import Config
 from app import create_app, db
 from app.demo import PASSWORD_DEMO, SOLICITUDES, cargar_demo
 from app.fechas import hoy_durango
+from app.ia.gemini import olvidar_saturados
 from app.ia.herramientas import contar_solicitudes, ejecutar_analista
 from app.migraciones import agregar_columnas_faltantes
 from app.models import (
@@ -566,6 +567,7 @@ class GeminiFalso:
 class PruebasIA(PruebaBase):
 
     def setUp(self):
+        olvidar_saturados()
         self.app = create_app(ConfigConIA)
         self.plomero = self.registrar("tecnico", "juan@ejemplo.com",
                                       categorias=[PLOMERIA], telefono="6181112233")
@@ -686,6 +688,21 @@ class PruebasIA(PruebaBase):
         self.assertEqual(gemini.peticiones[0]["previous_interaction_id"], "i7")
         self.assertEqual(gemini.peticiones[1]["model"], "modelo-respaldo")
         self.assertNotIn("previous_interaction_id", gemini.peticiones[1])
+
+    def test_modelo_saturado_se_salta_en_el_siguiente_mensaje(self):
+        self.app.config["GEMINI_MODELOS"] = ["modelo-principal", "modelo-respaldo"]
+        self.preguntar(GeminiFalso(error_http(503), turno(texto="Uno", ident="i1")))
+        gemini = GeminiFalso(turno(texto="Dos", ident="i2"))
+        r = self.preguntar(gemini)
+        self.assertEqual(r.get_json()["respuesta"], "Dos")
+        self.assertEqual([p["model"] for p in gemini.peticiones], ["modelo-respaldo"])
+
+    def test_pensamiento_bajo_en_modelos_flash(self):
+        self.app.config["GEMINI_MODELOS"] = ["gemini-3.8-flash"]
+        gemini = GeminiFalso(turno(texto="Hola"))
+        self.preguntar(gemini)
+        self.assertEqual(gemini.peticiones[0]["generation_config"],
+                         {"thinking_level": "low"})
 
     def test_todos_los_modelos_fallan(self):
         self.app.config["GEMINI_MODELOS"] = ["modelo-principal", "modelo-respaldo"]
